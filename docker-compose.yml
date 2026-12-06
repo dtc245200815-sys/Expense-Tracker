@@ -1,0 +1,60 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: supportdb
+      POSTGRES_USER: support
+      POSTGRES_PASSWORD: support123
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U support -d supportdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    ports: ["5432:5432"]
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: supportmq
+      RABBITMQ_DEFAULT_PASS: supportmq123
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  api:
+    build:
+      context: .
+      dockerfile: src/Support.Api/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Postgres: Host=db;Port=5432;Database=supportdb;Username=support;Password=support123
+      RabbitMq__Host: rabbitmq
+      RabbitMq__User: supportmq
+      RabbitMq__Password: supportmq123
+    ports: ["8080:8080"]
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+  worker:
+    build:
+      context: .
+      dockerfile: src/Assignment.Worker/Dockerfile
+    environment:
+      ConnectionStrings__Postgres: Host=db;Port=5432;Database=supportdb;Username=support;Password=support123
+      RabbitMq__Host: rabbitmq
+      RabbitMq__User: supportmq
+      RabbitMq__Password: supportmq123
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  postgres_data:
