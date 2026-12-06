@@ -7,9 +7,11 @@ Yêu cầu: Docker Desktop đang chạy. Giải nén ZIP, mở PowerShell tại 
 docker compose up --build -d
 ```
 
-Mở giao diện: http://localhost:8080  
-Swagger: http://localhost:8080/swagger  
-RabbitMQ: http://localhost:15672 (supportmq / supportmq123)
+Mở giao diện: http://localhost:8081
+
+Swagger: http://localhost:8081/swagger
+
+RabbitMQ: http://localhost:15673 (supportmq / supportmq123)
 
 Dừng: `docker compose down`  
 Xóa cả dữ liệu DB: `docker compose down -v`

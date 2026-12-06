@@ -12,13 +12,12 @@ services:
       interval: 5s
       timeout: 5s
       retries: 15
-    ports: ["5432:5432"]
   rabbitmq:
     image: rabbitmq:3-management-alpine
     environment:
       RABBITMQ_DEFAULT_USER: supportmq
       RABBITMQ_DEFAULT_PASS: supportmq123
-    ports: ["5672:5672", "15672:15672"]
+    ports: ["15673:15672"]
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -34,7 +33,7 @@ services:
       RabbitMq__Host: rabbitmq
       RabbitMq__User: supportmq
       RabbitMq__Password: supportmq123
-    ports: ["8080:8080"]
+    ports: ["8081:8080"]
     depends_on:
       db:
         condition: service_healthy
