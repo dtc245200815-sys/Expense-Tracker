@@ -1,21 +1,70 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Customer Support Center</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#17233b;font:14px Segoe UI,Arial}.top{background:#17315f;color:white;padding:22px max(22px,calc((100% - 1100px)/2))}.top h1{margin:0 0 5px;font-size:22px}.top span,.muted{color:#8090a8;font-size:12px}.top span{color:#c4d2e9}.wrap{max-width:1100px;margin:28px auto;padding:0 18px;display:grid;grid-template-columns:360px 1fr;gap:20px}.card{background:#fff;border:1px solid #e4eaf2;border-radius:13px;padding:21px;box-shadow:0 5px 20px #243b5a0a}.card h2{font-size:17px;margin:0 0 17px}.field{margin:0 0 13px}label{display:block;font-size:11px;font-weight:700;color:#56647b;margin-bottom:6px}input,textarea,select{width:100%;padding:11px;border:1px solid #d9e1ec;border-radius:8px;font:inherit}textarea{height:90px}button{background:#2868e8;color:white;border:0;padding:10px 15px;border-radius:8px;font-weight:650;cursor:pointer}.full{width:100%}.ticket{border:1px solid #e6ebf2;border-radius:9px;padding:13px;margin:10px 0;cursor:pointer}.ticket:hover{border-color:#8eb2ff}.row{display:flex;justify-content:space-between;gap:10px;align-items:center}.subject{font-weight:700}.pill{font-size:11px;border-radius:20px;padding:4px 8px;background:#edf2fb;color:#31588e}.Resolved{background:#e4f7eb;color:#167342}.Assigned,.InProgress{background:#fff2d6;color:#875900}.notice{font-size:12px;color:#2868e8;margin-top:10px}.empty{padding:30px;text-align:center;color:#8794a8}@media(max-width:760px){.wrap{grid-template-columns:1fr}}
-</style></head><body>
-<header class="top"><h1>Customer Support Center</h1><span>Hệ thống tiếp nhận và xử lý yêu cầu khách hàng · <b id="connection">Đang tải...</b></span></header>
-<main class="wrap"><section class="card"><h2>Gửi yêu cầu hỗ trợ</h2><form id="ticketForm">
-<div class="field"><label>HỌ VÀ TÊN</label><input name="requesterName" required placeholder="Nguyễn Văn A"></div>
-<div class="field"><label>EMAIL</label><input name="requesterEmail" type="email" required placeholder="email@example.com"></div>
-<div class="field"><label>TIÊU ĐỀ</label><input name="subject" required placeholder="Bạn cần hỗ trợ vấn đề gì?"></div>
-<div class="field"><label>NỘI DUNG</label><textarea name="description" required placeholder="Mô tả chi tiết vấn đề..."></textarea></div>
-<div class="field"><label>MỨC ƯU TIÊN</label><select name="priority"><option>Normal</option><option>Low</option><option>High</option><option>Urgent</option></select></div>
-<button class="full">Gửi yêu cầu</button><div class="notice" id="notice"></div></form></section>
-<section class="card"><div class="row"><h2>Danh sách yêu cầu</h2><button onclick="loadTickets()">Làm mới</button></div><p class="muted">Nhận cập nhật tự động khi worker phân công hoặc trạng thái thay đổi.</p><div id="tickets"><div class="empty">Đang tải...</div></div><div id="detail" class="muted"></div></section></main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script><script>
-const $=x=>document.getElementById(x);let hub;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function loadTickets(){try{let r=await fetch('/tickets'),a=await r.json();$('tickets').innerHTML=a.length?a.map(t=>`<div class="ticket" onclick="showTicket('${t.id}')"><div class="row"><span class="subject">${esc(t.subject)}</span><span class="pill ${t.status}">${t.status}</span></div><p class="muted">${esc(t.requesterName)} · ${t.priority} · ${new Date(t.createdAt).toLocaleString('vi-VN')}</p><p class="muted">${t.assignedAgent?'Phụ trách: '+esc(t.assignedAgent)+' / '+esc(t.assignedGroup):'Đang chờ phân công'}</p></div>`).join(''):'<div class="empty">Chưa có yêu cầu hỗ trợ.</div>'}catch(e){$('tickets').innerHTML='<div class="empty">Không tải được dữ liệu.</div>'}}
-async function showTicket(id){let d=await(await fetch('/tickets/'+id)).json();$('detail').innerHTML=`<hr><b>Chi tiết</b><p>Mã: ${d.ticket.id}</p><p>${esc(d.ticket.description)}</p><p>Nhóm: ${esc(d.ticket.assignedGroup||'Chưa gán')} · Nhân viên: ${esc(d.ticket.assignedAgent||'Chưa gán')}</p><b>Lịch sử</b>${d.history.map(h=>`<p>${esc(h.eventType)} – ${esc(h.detail)}</p>`).join('')}`}
-async function realtime(user){if(!window.signalR)return;try{if(hub)await hub.stop();hub=new signalR.HubConnectionBuilder().withUrl('/hubs/notifications?userId='+encodeURIComponent(user)).withAutomaticReconnect().build();hub.on('TicketUpdated',async raw=>{let e=typeof raw==='string'?JSON.parse(raw):raw;$('notice').textContent='Ticket cập nhật: '+e.changeType+' – '+e.value;loadTickets()});await hub.start();$('connection').textContent='Realtime đã kết nối'}catch(e){$('connection').textContent='Realtime chưa kết nối'}}
-$('ticketForm').addEventListener('submit',async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));d.requesterId=d.requesterEmail.toLowerCase();let r=await fetch('/tickets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),v=await r.json();$('notice').textContent=r.ok?'Đã tiếp nhận! Mã: '+v.id:(v.message||'Có lỗi');if(r.ok){e.target.reset();realtime(d.requesterId);setTimeout(loadTickets,900)}});loadTickets();setInterval(loadTickets,12000);
-</script></body></html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer Support Center</title>
+  <style>
+    :root{--navy:#17233b;--blue:#2868e8;--line:#e6ebf3;--muted:#7b8799;--bg:#f4f7fb}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--navy);font:14px Inter,"Segoe UI",Arial,sans-serif}
+    .top{background:linear-gradient(120deg,#13284d,#25539a);color:#fff;padding:20px 24px}.top-inner{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:18px}
+    .brand{display:flex;align-items:center;gap:12px}.brand-mark{width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.14);display:grid;place-items:center;font-weight:800;font-size:18px}.top h1{margin:0;font-size:21px}.top p{margin:3px 0 0;color:#cbdbf4;font-size:12px}.status{border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:7px 11px;background:rgba(255,255,255,.08);font-size:12px}
+    .wrap{max-width:1180px;margin:24px auto;padding:0 18px;display:grid;grid-template-columns:360px minmax(0,1fr);gap:20px}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 10px 30px rgba(25,55,99,.07)}.card h2{font-size:17px;margin:0}.field{margin:13px 0}.field label{display:block;font-size:11px;font-weight:800;color:#5b687a;margin:0 0 6px}
+    input,textarea,select{width:100%;border:1px solid #dce4ef;border-radius:9px;padding:11px 12px;font:inherit;outline:none;background:#fff;transition:.18s}input:focus,textarea:focus,select:focus{border-color:#88aef5;box-shadow:0 0 0 3px #e8effd}textarea{height:88px;resize:vertical}
+    button{border:0;border-radius:9px;background:var(--blue);color:#fff;padding:10px 14px;font-weight:700;cursor:pointer;transition:.18s}button:hover{background:#1e57c7;transform:translateY(-1px)}button:disabled{opacity:.65;cursor:not-allowed;transform:none}.full{width:100%}.secondary{background:#edf3fc;color:#31588e}.secondary:hover{background:#dde8f8}
+    .toolbar{display:grid;grid-template-columns:1fr 150px 40px;gap:8px;margin:15px 0}.toolbar input{height:40px}.toolbar select{height:40px;padding:8px}.icon-btn{height:40px;padding:0}
+    .row{display:flex;justify-content:space-between;align-items:center;gap:10px}.muted{color:var(--muted);font-size:12px}.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.stat{border:1px solid var(--line);border-radius:10px;padding:9px}.stat b{display:block;font-size:19px}.stat span{color:var(--muted);font-size:11px}
+    .ticket{border:1px solid var(--line);border-radius:11px;padding:13px;margin:8px 0;cursor:pointer;transition:.18s}.ticket:hover{border-color:#a4bff3;box-shadow:0 5px 16px rgba(40,104,232,.08);transform:translateY(-1px)}.ticket.active{border-color:#8baef1;background:#fafcff}.subject{font-weight:800}.ticket-meta{display:flex;gap:8px;align-items:center;margin-top:7px;color:var(--muted);font-size:12px}
+    .pill{font-size:11px;border-radius:999px;padding:4px 8px;background:#edf2fb;color:#31588e}.pill.Resolved{background:#e4f7eb;color:#167342}.pill.Assigned,.pill.InProgress{background:#fff2d6;color:#875900}.pill.Urgent{background:#fee7e7;color:#a72d35}.pill.High{background:#fff0d8;color:#9a6500}
+    .detail{display:none;border-top:1px solid var(--line);margin-top:14px;padding-top:14px}.detail.open{display:block}.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.detail-box{background:#f7f9fc;border-radius:9px;padding:10px}.timeline{margin:8px 0 0;padding:0;list-style:none}.timeline li{border-left:2px solid #cbd8ed;padding:3px 0 7px 10px;font-size:12px}.timeline b{display:block}
+    .empty,.loading{padding:36px 12px;text-align:center;color:var(--muted)}.toast{position:fixed;right:18px;bottom:18px;max-width:360px;background:#17233b;color:#fff;border-radius:11px;padding:13px 15px;box-shadow:0 12px 35px rgba(20,35,70,.25);opacity:0;transform:translateY(12px);pointer-events:none;transition:.25s}.toast.show{opacity:1;transform:none}
+    @media(max-width:800px){.top-inner{align-items:flex-start}.status{display:none}.wrap{grid-template-columns:1fr}.summary{grid-template-columns:repeat(2,1fr)}.toolbar{grid-template-columns:1fr 130px 40px}}@media(max-width:480px){.wrap{padding:0 10px}.card{padding:15px}.toolbar{grid-template-columns:1fr 40px}.toolbar select{display:none}.detail-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header class="top"><div class="top-inner"><div class="brand"><div class="brand-mark">S</div><div><h1>Customer Support Center</h1><p>Theo dõi yêu cầu hỗ trợ theo thời gian thực</p></div></div><div class="status" id="connection">Đang kết nối...</div></div></header>
+  <main class="wrap">
+    <section class="card">
+      <h2>Gửi yêu cầu hỗ trợ</h2>
+      <form id="ticketForm">
+        <div class="field"><label>HỌ VÀ TÊN</label><input name="requesterName" required autocomplete="name" placeholder="Nguyễn Văn A"></div>
+        <div class="field"><label>EMAIL</label><input name="requesterEmail" type="email" required autocomplete="email" placeholder="email@example.com"></div>
+        <div class="field"><label>TIÊU ĐỀ</label><input name="subject" required placeholder="Bạn cần hỗ trợ vấn đề gì?"></div>
+        <div class="field"><label>NỘI DUNG</label><textarea name="description" required placeholder="Mô tả chi tiết vấn đề..."></textarea></div>
+        <div class="field"><label>MỨC ƯU TIÊN</label><select name="priority"><option>Normal</option><option>Low</option><option>High</option><option>Urgent</option></select></div>
+        <button class="full" id="submitButton" type="submit">Gửi yêu cầu</button>
+      </form>
+    </section>
+    <section class="card">
+      <div class="row"><h2>Danh sách yêu cầu</h2><button class="secondary" id="refreshButton" type="button">Làm mới</button></div>
+      <div class="toolbar"><input id="search" aria-label="Tìm kiếm" placeholder="Tìm tiêu đề, tên hoặc email"><select id="statusFilter" aria-label="Lọc trạng thái"><option value="">Tất cả trạng thái</option><option>New</option><option>Assigned</option><option>InProgress</option><option>Resolved</option></select><button class="icon-btn" id="clearFilters" title="Xóa bộ lọc" type="button">×</button></div>
+      <div class="summary" id="summary"></div>
+      <div id="tickets" aria-live="polite"><div class="loading">Đang tải yêu cầu...</div></div>
+      <div class="detail" id="detail"></div>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+  <script>
+    const $=id=>document.getElementById(id);
+    const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    let hub, allTickets=[], selectedId=null, toastTimer;
+
+    function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4200)}
+    function renderSummary(){const counts={New:0,Assigned:0,InProgress:0,Resolved:0};allTickets.forEach(ticket=>{if(counts[ticket.status]!=null)counts[ticket.status]++});$('summary').innerHTML=`<div class="stat"><b>${allTickets.length}</b><span>Tổng yêu cầu</span></div><div class="stat"><b>${counts.New}</b><span>Chờ xử lý</span></div><div class="stat"><b>${counts.Assigned+counts.InProgress}</b><span>Đang xử lý</span></div><div class="stat"><b>${counts.Resolved}</b><span>Đã hoàn tất</span></div>`}
+    function filteredTickets(){const term=$('search').value.trim().toLowerCase(),status=$('statusFilter').value;return allTickets.filter(ticket=>(!status||ticket.status===status)&&(!term||[ticket.subject,ticket.requesterName,ticket.requesterEmail,ticket.id].some(value=>String(value??'').toLowerCase().includes(term))))}
+    function renderTickets(){const tickets=filteredTickets();renderSummary();$('tickets').innerHTML=tickets.length?tickets.map(ticket=>`<article class="ticket ${selectedId===ticket.id?'active':''}" onclick="showTicket('${ticket.id}')"><div class="row"><span class="subject">${esc(ticket.subject)}</span><span class="pill ${ticket.status}">${esc(ticket.status)}</span></div><div class="ticket-meta"><span>${esc(ticket.requesterName)}</span><span>•</span><span class="pill ${ticket.priority}">${esc(ticket.priority)}</span><span>${new Date(ticket.createdAt).toLocaleString('vi-VN')}</span></div><div class="ticket-meta">${ticket.assignedAgent?'Phụ trách: '+esc(ticket.assignedAgent)+' · '+esc(ticket.assignedGroup):'Đang chờ phân công'}</div></article>`).join(''):'<div class="empty">Không tìm thấy yêu cầu phù hợp.</div>'}
+    async function loadTickets(showMessage=false){try{const response=await fetch('/tickets');if(!response.ok)throw new Error('Không thể tải dữ liệu');allTickets=await response.json();renderTickets();if(showMessage)toast('Danh sách đã được cập nhật')}catch(error){$('tickets').innerHTML='<div class="empty">Không tải được dữ liệu. Vui lòng thử lại.</div>';toast(error.message)}}
+    async function showTicket(id){selectedId=id;renderTickets();try{const response=await fetch('/tickets/'+id);if(!response.ok)throw new Error('Không thể tải chi tiết');const data=await response.json(),ticket=data.ticket;const history=data.history?.length?`<ul class="timeline">${data.history.map(item=>`<li><b>${esc(item.eventType)}</b>${esc(item.detail)} · ${esc(item.changedBy)} · ${new Date(item.createdAt).toLocaleString('vi-VN')}</li>`).join('')}</ul>`:'<p class="muted">Chưa có lịch sử thay đổi.</p>';$('detail').innerHTML=`<div class="row"><h2>Chi tiết yêu cầu</h2><button class="secondary" type="button" onclick="closeDetail()">Đóng</button></div><div class="detail-grid"><div class="detail-box"><span class="muted">Mã yêu cầu</span><br><b>${esc(ticket.id)}</b></div><div class="detail-box"><span class="muted">Trạng thái</span><br><b>${esc(ticket.status)}</b></div></div><p>${esc(ticket.description)}</p><div class="detail-grid"><div class="detail-box"><span class="muted">Nhóm xử lý</span><br><b>${esc(ticket.assignedGroup||'Chưa gán')}</b></div><div class="detail-box"><span class="muted">Nhân viên phụ trách</span><br><b>${esc(ticket.assignedAgent||'Chưa gán')}</b></div></div><h3>Lịch sử</h3>${history}`;$('detail').classList.add('open')}catch(error){toast(error.message)}}
+    function closeDetail(){selectedId=null;$('detail').classList.remove('open');renderTickets()}
+    async function realtime(user){if(!window.signalR)return;try{if(hub)await hub.stop();hub=new signalR.HubConnectionBuilder().withUrl('/hubs/notifications?userId='+encodeURIComponent(user)).withAutomaticReconnect().build();hub.onreconnected(()=>{$('connection').textContent='Realtime đang hoạt động'});hub.on('TicketUpdated',raw=>{const event=typeof raw==='string'?JSON.parse(raw):raw;toast('Yêu cầu đã cập nhật: '+event.changeType+' – '+event.value);loadTickets()});await hub.start();$('connection').textContent='Realtime đang hoạt động'}catch(error){$('connection').textContent='Realtime chưa kết nối'}}
+
+    $('search').addEventListener('input',renderTickets);
+    $('statusFilter').addEventListener('change',renderTickets);
+    $('clearFilters').addEventListener('click',()=>{$('search').value='';$('statusFilter').value='';renderTickets()});
+    $('refreshButton').addEventListener('click',()=>loadTickets(true));
+    $('ticketForm').addEventListener('submit',async event=>{event.preventDefault();const data=Object.fromEntries(new FormData(event.target));data.requesterId=data.requesterEmail.trim().toLowerCase();$('submitButton').disabled=true;$('submitButton').textContent='Đang gửi...';try{const response=await fetch('/tickets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const value=await response.json();if(!response.ok)throw new Error(value.message||'Không thể gửi yêu cầu');toast('Đã tiếp nhận yêu cầu: '+value.id);event.target.reset();realtime(data.requesterId);setTimeout(loadTickets,900)}catch(error){toast(error.message)}finally{$('submitButton').disabled=false;$('submitButton').textContent='Gửi yêu cầu'}});
+    loadTickets();setInterval(loadTickets,12000);
+  </script>
+</body>
+</html>
